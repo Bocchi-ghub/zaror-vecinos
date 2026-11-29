@@ -8,9 +8,8 @@
 
 | Nombre | Usuario GitHub |
 |---|---|
-| _(completar)_ | _(completar)_ |
-| _(completar)_ | _(completar)_ |
-
+| Aníbal Becerra | Zhdun01 |
+| Sebastián Mautz | Bocchi-ghub |
 ## 3. Funcionalidades
 
 - **Inicio de sesión por perfil:** el usuario y su contraseña se validan en el servidor (cifrada con BCrypt), y hay cierre de sesión. Cada perfil ve y puede hacer cosas distintas:
