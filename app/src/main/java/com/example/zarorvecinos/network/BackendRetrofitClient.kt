@@ -12,7 +12,7 @@ object SesionActual {
 object BackendRetrofitClient {
     // 10.0.2.2 es la IP con la que el emulador de Android llega al localhost del computador.
     // En un teléfono físico, reemplazar por la IP local del computador que ejecuta el backend.
-    private const val BASE_URL = "http://10.0.2.2/"
+    private const val BASE_URL = "http://192.168.82.136:8080/"
 
     private val http = OkHttpClient.Builder()
         .addInterceptor { chain ->
