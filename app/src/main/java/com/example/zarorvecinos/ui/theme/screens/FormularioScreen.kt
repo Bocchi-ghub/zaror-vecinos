@@ -40,8 +40,14 @@ internal fun FormularioScreen(p: Pantalla, acciones: FormularioAcciones) {
         else { FotoManager.eliminarTemporal(context, pendiente); errorCamara = "No se capturó una foto. Puedes continuar sin comprobante." }
         pendiente = null
     }
-    Text(if (reserva) "Nueva reserva" else "Registrar movimiento", style = MaterialTheme.typography.headlineMedium)
-    Text("Usa datos ficticios. Los datos se guardan como borrador mientras editas.")
+    val edicion = f.id != 0
+    Text(when {
+        edicion && reserva -> "Editar reserva"
+        edicion -> "Editar movimiento"
+        reserva -> "Nueva reserva"
+        else -> "Registrar movimiento"
+    }, style = MaterialTheme.typography.headlineMedium)
+    Text(if (edicion) "Usa datos ficticios. Los cambios se aplican al confirmar." else "Usa datos ficticios. Los datos se guardan como borrador mientras editas.")
     if (reserva) {
         Text("Espacio: Sede vecinal")
         Campo("Solicitante", f.nombre, p.errores["nombre"], !p.ocupado) { valor -> acciones.onCambiar { it.copy(nombre = valor) } }
@@ -98,7 +104,7 @@ internal fun FormularioScreen(p: Pantalla, acciones: FormularioAcciones) {
     errorCamara?.let { Text(it, color = MaterialTheme.colorScheme.error) }
     AnimatedVisibility(p.revisado && p.errores.isNotEmpty()) { Text("Corrige los campos marcados.", color = MaterialTheme.colorScheme.error) }
     Button(onClick = acciones.onRevisar, enabled = !p.ocupado, modifier = Modifier.fillMaxWidth()) { Text("Revisar datos") }
-    OutlinedButton(onClick = { acciones.onSalir() }, enabled = !p.ocupado, modifier = Modifier.fillMaxWidth()) { Text("Guardar borrador y volver") }
+    OutlinedButton(onClick = { acciones.onSalir() }, enabled = !p.ocupado, modifier = Modifier.fillMaxWidth()) { Text(if (edicion) "Volver sin guardar cambios" else "Guardar borrador y volver") }
     if (p.resumen) {
         AlertDialog(onDismissRequest = acciones.onCerrarResumen, title = { Text("Confirmar registro") },
             text = {
@@ -109,7 +115,7 @@ internal fun FormularioScreen(p: Pantalla, acciones: FormularioAcciones) {
                     Text(f.fecha)
                     if (reserva) Text("${f.inicio} a ${f.fin}")
                     Text(if (f.foto == null) "Sin foto adjunta" else "Con foto adjunta")
-                    Text("Se guardará solo en este dispositivo.")
+                    Text("Se guardará en el servidor de la junta de vecinos.")
                     p.error?.let { Text(it, color = MaterialTheme.colorScheme.error) }
                 }
             },

@@ -17,6 +17,10 @@ object Validacion {
     fun mostrarFecha(iso: String): String = if (Regex("[0-9]{4}-[0-9]{2}-[0-9]{2}").matches(iso)) "${iso.substring(8)}/${iso.substring(5,7)}/${iso.substring(0,4)}" else iso
     fun hoy() = SimpleDateFormat("yyyy-MM-dd", Locale.ROOT).format(Date())
     fun hora(valor: String) = Regex("([01][0-9]|2[0-3]):[0-5][0-9]").matches(valor)
+    fun erroresLogin(email: String, password: String): Map<String, String> = buildMap {
+        if (!Regex("[^@\\s]+@[^@\\s]+\\.[^@\\s]+").matches(email.trim())) put("email", "Ingresa un correo válido.")
+        if (password.isBlank()) put("password", "Ingresa tu contraseña.")
+    }
     fun errores(f: Formulario): Map<String, String> = buildMap {
         val fecha = fechaIso(f.fecha)
         if (fecha == null) put("fecha", "Selecciona una fecha válida.")

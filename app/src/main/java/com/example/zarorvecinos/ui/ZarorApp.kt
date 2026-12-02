@@ -21,7 +21,10 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.LifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.example.zarorvecinos.model.Movimiento
 import com.example.zarorvecinos.model.Reserva
+import com.example.zarorvecinos.model.Roles
+import com.example.zarorvecinos.model.Usuario
 import com.example.zarorvecinos.viewmodel.ZarorViewModel
 import com.example.zarorvecinos.native.NotificacionesManager
 import com.example.zarorvecinos.navigation.ZarorNavHost
@@ -29,7 +32,7 @@ import com.example.zarorvecinos.ui.theme.ZarorVecinosTheme
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun ZarorApp(vm: ZarorViewModel, solicitud: Pair<String, Long>?) {
+fun ZarorApp(vm: ZarorViewModel, usuario: Usuario, solicitud: Pair<String, Long>?, onCerrarSesion: () -> Unit) {
     val p by vm.pantalla.collectAsStateWithLifecycle()
     val reservas by vm.reservas.collectAsStateWithLifecycle()
     val movimientos by vm.movimientos.collectAsStateWithLifecycle()
@@ -50,8 +53,9 @@ fun ZarorApp(vm: ZarorViewModel, solicitud: Pair<String, Long>?) {
         owner?.lifecycle?.addObserver(observer)
         onDispose { owner?.lifecycle?.removeObserver(observer) }
     }
+    LaunchedEffect(Unit) { vm.sincronizar() }
     LaunchedEffect(solicitud) {
-        solicitud?.first?.takeIf { it in listOf("FINANZAS", "BORRADORES") }?.let(vm::seccion)
+        solicitud?.first?.takeIf { it in listOf("RESERVAS", "FINANZAS", "BORRADORES") }?.let(vm::seccion)
     }
     LaunchedEffect(p.mensaje) { p.mensaje?.let { snackbar.showSnackbar(it); vm.mensajeConsumido() } }
     BackHandler(enabled = p.formulario != null || p.seccion != "INICIO") {
@@ -61,19 +65,23 @@ fun ZarorApp(vm: ZarorViewModel, solicitud: Pair<String, Long>?) {
     }
     var confirmarCancelacion by remember { mutableStateOf<Reserva?>(null) }
     var confirmarBorrado by remember { mutableStateOf<String?>(null) }
+    var eliminarReserva by remember { mutableStateOf<Reserva?>(null) }
+    var eliminarMovimiento by remember { mutableStateOf<Movimiento?>(null) }
     ZarorVecinosTheme {
         Scaffold(
-            topBar = { TopAppBar(title = { Text("Zaror Vecinos") }) },
+            topBar = { TopAppBar(title = { Text("Zaror Vecinos · ${Roles.etiqueta(usuario.rol)}") }, actions = {
+                if (p.formulario == null) TextButton(onClick = onCerrarSesion, enabled = !p.ocupado) { Text("Cerrar sesión") }
+            }) },
             snackbarHost = { SnackbarHost(snackbar) }
         ) { padding ->
             Column(Modifier.fillMaxSize().padding(padding)) {
                 if (p.formulario == null) {
-                    val secciones = listOf("INICIO", "RESERVAS", "FINANZAS", "BORRADORES")
-                    TabRow(selectedTabIndex = secciones.indexOf(p.seccion).coerceAtLeast(0)) {
+                    val secciones = listOf("INICIO", "RESERVAS", "CALENDARIO", "FINANZAS", "BORRADORES")
+                    ScrollableTabRow(selectedTabIndex = secciones.indexOf(p.seccion).coerceAtLeast(0), edgePadding = 0.dp) {
                         secciones.forEach { seccion ->
                             Tab(selected = p.seccion == seccion, enabled = !p.ocupado,
                                 onClick = { vm.seccion(seccion) }, text = {
-                                    Text(when(seccion) { "INICIO" -> "Inicio"; "RESERVAS" -> "Reservas"; "FINANZAS" -> "Finanzas"; else -> "Borradores" }, maxLines = 1)
+                                    Text(when(seccion) { "INICIO" -> "Inicio"; "RESERVAS" -> "Reservas"; "CALENDARIO" -> "Calendario"; "FINANZAS" -> "Finanzas"; else -> "Borradores" }, maxLines = 1)
                                 })
                         }
                     }
@@ -82,14 +90,15 @@ fun ZarorApp(vm: ZarorViewModel, solicitud: Pair<String, Long>?) {
                 Column(Modifier.weight(1f).fillMaxWidth().verticalScroll(rememberScrollState()).padding(20.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
                     ZarorNavHost(
                         p = p, reservas = reservas, movimientos = movimientos, borradores = borradores,
-                        vm = vm, habilitado = remember(versionPermiso) { NotificacionesManager(context).permitido() },
+                        vm = vm, rol = usuario.rol, usuarioId = usuario.id, habilitado = remember(versionPermiso) { NotificacionesManager(context).permitido() },
                         onNotificaciones = {
                             val habilitado = NotificacionesManager(context).permitido()
                             if (Build.VERSION.SDK_INT >= 33 && !habilitado) permiso.launch(Manifest.permission.POST_NOTIFICATIONS)
                             else context.startActivity(Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS).putExtra(Settings.EXTRA_APP_PACKAGE, context.packageName))
                         },
                         onAjustes = { context.startActivity(Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS).putExtra(Settings.EXTRA_APP_PACKAGE, context.packageName)) },
-                        onCancelar = { confirmarCancelacion = it }, onDescartar = { confirmarBorrado = it }
+                        onCancelar = { confirmarCancelacion = it }, onDescartar = { confirmarBorrado = it },
+                        onEliminarReserva = { eliminarReserva = it }, onEliminarMovimiento = { eliminarMovimiento = it }
                     )
                     AnimatedVisibility(p.error != null) {
                         Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -107,7 +116,7 @@ fun ZarorApp(vm: ZarorViewModel, solicitud: Pair<String, Long>?) {
         confirmarCancelacion?.let { reserva ->
             AlertDialog(onDismissRequest = { confirmarCancelacion = null }, title = { Text("¿Cancelar reserva?") },
                 text = { Text("Se conservará el registro y se liberará el horario.") },
-                confirmButton = { TextButton(onClick = { vm.cancelar(reserva.id); confirmarCancelacion = null }) { Text("Cancelar reserva") } },
+                confirmButton = { TextButton(onClick = { vm.cancelar(reserva); confirmarCancelacion = null }) { Text("Cancelar reserva") } },
                 dismissButton = { TextButton(onClick = { confirmarCancelacion = null }) { Text("Mantener") } })
         }
         confirmarBorrado?.let { tipo ->
@@ -115,6 +124,18 @@ fun ZarorApp(vm: ZarorViewModel, solicitud: Pair<String, Long>?) {
                 text = { Text("Se eliminarán los datos de este borrador.") },
                 confirmButton = { TextButton(onClick = { vm.descartar(tipo); confirmarBorrado = null }) { Text("Descartar") } },
                 dismissButton = { TextButton(onClick = { confirmarBorrado = null }) { Text("Conservar") } })
+        }
+        eliminarReserva?.let { reserva ->
+            AlertDialog(onDismissRequest = { eliminarReserva = null }, title = { Text("¿Eliminar reserva?") },
+                text = { Text("Se borrará definitivamente del servidor.") },
+                confirmButton = { TextButton(onClick = { vm.eliminarReserva(reserva.id); eliminarReserva = null }) { Text("Eliminar") } },
+                dismissButton = { TextButton(onClick = { eliminarReserva = null }) { Text("Conservar") } })
+        }
+        eliminarMovimiento?.let { movimiento ->
+            AlertDialog(onDismissRequest = { eliminarMovimiento = null }, title = { Text("¿Eliminar movimiento?") },
+                text = { Text("Se borrará definitivamente del servidor.") },
+                confirmButton = { TextButton(onClick = { vm.eliminarMovimiento(movimiento.id); eliminarMovimiento = null }) { Text("Eliminar") } },
+                dismissButton = { TextButton(onClick = { eliminarMovimiento = null }) { Text("Conservar") } })
         }
     }
 }
