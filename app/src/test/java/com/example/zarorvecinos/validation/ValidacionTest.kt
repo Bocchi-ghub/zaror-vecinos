@@ -21,4 +21,9 @@ class ValidacionTest {
     @Test fun tipoInvalido() { assertNotNull(Validacion.errores(finanzas().copy(movimiento = "OTRO"))["movimiento"]) }
     @Test fun reservaPasada() { assertNotNull(Validacion.errores(reserva().copy(fecha = "01/01/2000"))["fecha"]) }
     @Test fun borradorDetectaDatos() { assertFalse(Formulario().tieneDatos); assertTrue(Formulario(nombre = "A").tieneDatos) }
+    @Test fun loginCorrecto() { assertTrue(Validacion.erroresLogin(" directiva@zaror.test ", "zaror2026").isEmpty()) }
+    @Test fun loginInvalido() {
+        listOf("", "sin-arroba", "a@b", "a b@c.cl").forEach { assertNotNull(Validacion.erroresLogin(it, "x")["email"]) }
+        assertNotNull(Validacion.erroresLogin("a@b.cl", " ")["password"])
+    }
 }

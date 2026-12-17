@@ -5,7 +5,7 @@ import androidx.room.*
 import androidx.room.migration.Migration
 import androidx.sqlite.db.SupportSQLiteDatabase
 
-@Database(entities = [ReservaEntity::class, MovimientoEntity::class, BorradorEntity::class], version = 3, exportSchema = false)
+@Database(entities = [ReservaEntity::class, MovimientoEntity::class, BorradorEntity::class], version = 4, exportSchema = false)
 abstract class ZarorDatabase : RoomDatabase() {
     abstract fun reservaDao(): ReservaDao
     abstract fun movimientoDao(): MovimientoDao
@@ -28,7 +28,9 @@ abstract class ZarorDatabase : RoomDatabase() {
         }
         fun obtener(context: Context): ZarorDatabase = instance ?: synchronized(this) {
             instance ?: Room.databaseBuilder(context.applicationContext, ZarorDatabase::class.java, "zaror_vecinos.db")
-                .addMigrations(unoDos, dosTres).build().also { instance = it }
+                .addMigrations(unoDos, dosTres)
+                // v4 (estado de la reserva): la tabla es una copia del servidor, se recrea y se vuelve a descargar.
+                .fallbackToDestructiveMigration(dropAllTables = true).build().also { instance = it }
         }
     }
 }
